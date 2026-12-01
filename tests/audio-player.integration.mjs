@@ -19,6 +19,15 @@ Object.defineProperty(globalThis, "navigator", {
   value: dom.window.navigator,
   configurable: true,
 });
+const mediaHandlers = {};
+dom.window.navigator.mediaSession = {
+  metadata: null,
+  playbackState: "none",
+  setActionHandler(action, handler) { mediaHandlers[action] = handler; },
+};
+globalThis.MediaMetadata = class MediaMetadata {
+  constructor(data) { Object.assign(this, data); }
+};
 let playCalls = [];
 Object.defineProperty(dom.window.HTMLMediaElement.prototype, "paused", {
   get() {
@@ -70,6 +79,13 @@ const end = async () =>
 const src = () => document.querySelector("audio").getAttribute("src");
 await render();
 assert.match(src(), /arabic1/);
+assert.equal(navigator.mediaSession.metadata.title, "Fatiha");
+assert.equal(navigator.mediaSession.playbackState, "playing");
+await act(async () => mediaHandlers.pause());
+assert.equal(document.querySelector("audio").paused, true);
+assert.equal(navigator.mediaSession.playbackState, "paused");
+await act(async () => mediaHandlers.play());
+assert.equal(document.querySelector("audio").paused, false);
 await end();
 assert.match(src(), /urdu1/);
 assert.equal(next, 0);
@@ -135,6 +151,8 @@ await click("Pause recitation");
 await act(async()=>new Promise(resolve=>setTimeout(resolve,80)));
 assert.equal(next,before+1);
 await act(async () => root.unmount());
+assert.equal(navigator.mediaSession.playbackState, "none");
+assert.equal(mediaHandlers.play, null);
 console.log(
   "PASS: actual player component sequence, pause/resume, replay, repeat pair, changing ayah during Urdu, Arabic-only, errors and stop.",
 );

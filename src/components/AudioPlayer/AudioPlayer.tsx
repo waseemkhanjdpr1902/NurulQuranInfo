@@ -181,6 +181,43 @@ export default function AudioPlayer({
     else audioRef.current?.pause();
   };
 
+  // Expose playback to Android/browser media controls while the page is backgrounded.
+  // The browser and device still decide whether background playback is permitted.
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    const session = navigator.mediaSession;
+    if (typeof MediaMetadata !== "undefined" && audioUrl) {
+      session.metadata = new MediaMetadata({ title, artist: subtitle, album: "NurulQuran" });
+    }
+    const handlers: [MediaSessionAction, MediaSessionActionHandler | null][] = [
+      ["play", () => { if (audioRef.current?.paused) void startAudio(); }],
+      ["pause", () => audioRef.current?.pause()],
+      ["previoustrack", onPrev || null],
+      ["nexttrack", onNext || null],
+    ];
+    handlers.forEach(([action, handler]) => {
+      try { session.setActionHandler(action, handler); } catch { /* Not all browsers support every action. */ }
+    });
+    return () => {
+      handlers.forEach(([action]) => {
+        try { session.setActionHandler(action, null); } catch { /* Unsupported action. */ }
+      });
+      session.metadata = null;
+    };
+  // Handlers must follow the current ayah and reader callbacks.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audioUrl, title, subtitle, onNext, onPrev, t]);
+
+  useEffect(() => {
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.playbackState = audioUrl ? (playing ? "playing" : "paused") : "none";
+    }
+  }, [audioUrl, playing]);
+
+  useEffect(() => () => {
+    if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "none";
+  }, []);
+
   return (
     <section
       aria-label={t("Quran recitation", "क़ुरआन तिलावत", "قرآن کی تلاوت")}
