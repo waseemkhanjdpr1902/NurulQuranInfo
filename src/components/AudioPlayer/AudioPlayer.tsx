@@ -23,6 +23,7 @@ interface AudioPlayerProps {
   translationAudioUrl?: string | null;
   onPhaseChange?: (phase: AudioPhase) => void;
   audioUrl: string | null;
+  nextAudioUrl?: string | null;
   playbackRequest?: number;
   onNext?: () => void;
   onPrev?: () => void;
@@ -39,6 +40,7 @@ export default function AudioPlayer({
   repetitions = 1,
   practicePause = 0,
   audioUrl,
+  nextAudioUrl = null,
   translationAudioUrl = null,
   onPhaseChange,
   playbackRequest = 0,
@@ -53,6 +55,7 @@ export default function AudioPlayer({
   const { t } = useUILanguage();
   const [buffering, setBuffering] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const startedInEnded = useRef<string | null>(null);
   useEffect(() => {
     const audio = audioRef.current;
     return () => { audio?.pause(); };
@@ -121,6 +124,10 @@ export default function AudioPlayer({
   useEffect(() => {
     const audio = audioRef.current;
     let cancelled = false;
+    if (audio && currentUrl && phaseRef.current === phase && startedInEnded.current === currentUrl) {
+      startedInEnded.current = null;
+      return;
+    }
     setTime(0);
     setDuration(audio && Number.isFinite(audio.duration) ? audio.duration : 0);
     setPlaying(false);
@@ -129,6 +136,7 @@ export default function AudioPlayer({
     if (!audio || !currentUrl) return;
     // Parent changes reset the pair before any stale Urdu clip can start.
     if (phaseRef.current !== phase) return;
+    startedInEnded.current = null;
     audio.currentTime = 0;
     setBuffering(true);
     audio.play().catch((cause) => {
@@ -146,6 +154,16 @@ export default function AudioPlayer({
       cancelled = true;
     };
   }, [currentUrl, phase, segmentRequest, t]);
+
+  // Start the next clip directly from the media event instead of waiting for
+  // a React effect, which can be delayed while Android backgrounds the page.
+  const startNextClip = (url: string) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    startedInEnded.current = url;
+    audio.src = url;
+    void startAudio();
+  };
 
   useEffect(() => {
     if (audioRef.current) {
@@ -484,12 +502,17 @@ export default function AudioPlayer({
               practiceMode ? completed.current < repetitions : repeat,
             );
             if (action === "urdu") {
+              if (translationAudioUrl) startNextClip(translationAudioUrl);
               changePhase("urdu");
               setSegmentRequest((value) => value + 1);
             } else {
               const advance = () => {
                 practiceTimer.current = null; setWaiting(false);
-                if (action === "replay") replayAyah(); else onNext?.();
+                if (action === "replay") replayAyah();
+                else {
+                  if (nextAudioUrl) startNextClip(nextAudioUrl);
+                  onNext?.();
+                }
               };
               if (practicePause > 0) {
                 setWaiting(true);
