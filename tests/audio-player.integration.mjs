@@ -86,7 +86,14 @@ assert.equal(document.querySelector("audio").paused, true);
 assert.equal(navigator.mediaSession.playbackState, "paused");
 await act(async () => mediaHandlers.play());
 assert.equal(document.querySelector("audio").paused, false);
-await end();
+// The Arabic-to-Urdu handover must initiate playback within the ended event,
+// before React effects run, so backgrounded pages do not depend on that delay.
+const callsBeforeHandover = playCalls.length;
+await act(async () => {
+  document.querySelector("audio").dispatchEvent(new dom.window.Event("ended"));
+  assert.equal(playCalls.length, callsBeforeHandover + 1);
+  assert.match(playCalls.at(-1), /urdu1/);
+});
 assert.match(src(), /urdu1/);
 assert.equal(next, 0);
 await click("Pause recitation");
@@ -135,6 +142,21 @@ assert.equal(next, 1);
 props = { ...props, audioUrl: null };
 await render();
 assert.equal(src(), null);
+// Advancing to the next ayah starts its Arabic clip in the ended callback.
+await act(async () => [...document.querySelectorAll("button")].find(x => x.textContent.includes("Repeat ayah")).click());
+props = {...props, audioUrl:"https://test/arabic3.mp3", translationAudioUrl:"https://test/urdu3.mp3", nextAudioUrl:"https://test/arabic4.mp3"};
+await render();
+await end();
+const beforeNextClip = playCalls.length;
+await act(async () => {
+  document.querySelector("audio").dispatchEvent(new dom.window.Event("ended"));
+  assert.equal(playCalls.length, beforeNextClip + 1);
+  assert.match(playCalls.at(-1), /arabic4/);
+  props = {...props, audioUrl:"https://test/arabic4.mp3", translationAudioUrl:"https://test/urdu4.mp3", nextAudioUrl:null};
+  root.render(React.createElement(UILanguageProvider, null, React.createElement(Player, props)));
+});
+assert.match(src(), /arabic4/);
+assert.equal(playCalls.length, beforeNextClip + 1, "React must not restart the clip already playing");
 // Practice repeats are finite even when the ordinary repeat toggle was enabled.
 props = {...props, audioUrl:"https://test/practice.mp3", translationAudioUrl:null, practiceMode:true, repetitions:3, practicePause:0};
 await render();

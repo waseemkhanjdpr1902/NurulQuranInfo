@@ -780,6 +780,14 @@ export default function QuranReader({
             : t("Arabic only", "केवल अरबी", "صرف عربی")
         }
         audioUrl={audioUrl}
+        nextAudioUrl={(() => {
+          const index = verses.findIndex((verse) => verse.id === playingVerseId);
+          if (index < 0 || (memorise && verses[index].verse_number >= practiceEnd)) return null;
+          const next = verses[index + 1];
+          if (!next) return null;
+          const url = next.audio_url || `https://cdn.alquran.cloud/media/audio/ayah/${reciterId}/${next.id}`;
+          return url.startsWith("//") ? `https:${url}` : url;
+        })()}
         translationAudioUrl={
           audioMode === "arabic-urdu" && playingVerseId
             ? urduAudioUrl(
