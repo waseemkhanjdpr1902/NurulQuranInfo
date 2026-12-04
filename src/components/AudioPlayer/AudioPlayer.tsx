@@ -56,6 +56,7 @@ export default function AudioPlayer({
   const [buffering, setBuffering] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const startedInEnded = useRef<string | null>(null);
+  const previousAudioUrl = useRef(audioUrl);
   useEffect(() => {
     const audio = audioRef.current;
     return () => { audio?.pause(); };
@@ -109,12 +110,16 @@ export default function AudioPlayer({
   };
 
   const replayAyah = () => {
+    startedInEnded.current = null;
     audioRef.current?.pause();
     changePhase("arabic");
     setSegmentRequest((value) => value + 1);
   };
 
   useEffect(() => {
+    // A new request for the same ayah is an intentional restart, not a handover.
+    if (previousAudioUrl.current === audioUrl) startedInEnded.current = null;
+    previousAudioUrl.current = audioUrl;
     phaseRef.current = "arabic";
     setPhase("arabic");
     setSegmentRequest((value) => value + 1);
@@ -124,8 +129,9 @@ export default function AudioPlayer({
   useEffect(() => {
     const audio = audioRef.current;
     let cancelled = false;
+    // Ignore the previous phase while React applies the new ayah's phase.
+    if (phaseRef.current !== phase) return;
     if (audio && currentUrl && phaseRef.current === phase && startedInEnded.current === currentUrl) {
-      startedInEnded.current = null;
       return;
     }
     setTime(0);
@@ -133,10 +139,14 @@ export default function AudioPlayer({
     setPlaying(false);
     setBuffering(false);
     setError("");
-    if (!audio || !currentUrl) return;
-    // Parent changes reset the pair before any stale Urdu clip can start.
-    if (phaseRef.current !== phase) return;
+    if (!audio) return;
+    if (!currentUrl) {
+      audio.removeAttribute("src");
+      startedInEnded.current = null;
+      return;
+    }
     startedInEnded.current = null;
+    if (audio.getAttribute("src") !== currentUrl) audio.src = currentUrl;
     audio.currentTime = 0;
     setBuffering(true);
     audio.play().catch((cause) => {
@@ -458,7 +468,6 @@ export default function AudioPlayer({
           onWaiting={() => setBuffering(true)}
           onPlaying={() => setBuffering(false)}
           ref={audioRef}
-          src={currentUrl || undefined}
           preload="none"
           onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
           onLoadedMetadata={(event) =>

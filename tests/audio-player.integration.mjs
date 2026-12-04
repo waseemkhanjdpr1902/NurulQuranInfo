@@ -94,12 +94,19 @@ assert.equal(document.querySelector("audio").paused, false);
 // The Arabic-to-Urdu handover must initiate playback within the ended event,
 // before React effects run, so backgrounded pages do not depend on that delay.
 const callsBeforeHandover = playCalls.length;
+const sourceChanges = [];
+const sourceObserver = new dom.window.MutationObserver(records => sourceChanges.push(...records));
+sourceObserver.observe(document.querySelector("audio"), { attributes: true, attributeFilter: ["src"] });
 await act(async () => {
   document.querySelector("audio").dispatchEvent(new dom.window.Event("ended"));
   assert.equal(playCalls.length, callsBeforeHandover + 1);
   assert.match(playCalls.at(-1), /urdu1/);
 });
 assert.match(src(), /urdu1/);
+assert.equal(sourceChanges.length, 1, "React must not reset the source after playback starts");
+assert.equal(document.querySelector("audio").paused, false);
+assert.equal(navigator.mediaSession.playbackState, "playing");
+sourceObserver.disconnect();
 assert.equal(next, 0);
 await click("Pause recitation");
 assert.equal(document.querySelector("audio").paused, true);
@@ -153,6 +160,9 @@ props = {...props, audioUrl:"https://test/arabic3.mp3", translationAudioUrl:"htt
 await render();
 await end();
 const beforeNextClip = playCalls.length;
+const nextSourceChanges = [];
+const nextSourceObserver = new dom.window.MutationObserver(records => nextSourceChanges.push(...records));
+nextSourceObserver.observe(document.querySelector("audio"), { attributes: true, attributeFilter: ["src"] });
 await act(async () => {
   document.querySelector("audio").dispatchEvent(new dom.window.Event("ended"));
   assert.equal(playCalls.length, beforeNextClip + 1);
@@ -161,6 +171,9 @@ await act(async () => {
   root.render(React.createElement(UILanguageProvider, null, React.createElement(Player, props)));
 });
 assert.match(src(), /arabic4/);
+assert.equal(nextSourceChanges.length, 1, "Advancing must not reload the already-started ayah");
+assert.equal(navigator.mediaSession.playbackState, "playing");
+nextSourceObserver.disconnect();
 assert.equal(playCalls.length, beforeNextClip + 1, "React must not restart the clip already playing");
 // Practice repeats are finite even when the ordinary repeat toggle was enabled.
 props = {...props, audioUrl:"https://test/practice.mp3", translationAudioUrl:null, practiceMode:true, repetitions:3, practicePause:0};
