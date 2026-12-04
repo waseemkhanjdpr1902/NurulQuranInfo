@@ -81,6 +81,11 @@ await render();
 assert.match(src(), /arabic1/);
 assert.equal(navigator.mediaSession.metadata.title, "Fatiha");
 assert.equal(navigator.mediaSession.playbackState, "playing");
+// A stalled network download can occur while buffered audio is still playing.
+// It must not start the buffering timeout that pauses the recitation.
+await act(async () => document.querySelector("audio").dispatchEvent(new dom.window.Event("stalled")));
+assert.equal(document.body.textContent.includes("Loading audio…"), false);
+assert.equal(document.querySelector("audio").paused, false);
 await act(async () => mediaHandlers.pause());
 assert.equal(document.querySelector("audio").paused, true);
 assert.equal(navigator.mediaSession.playbackState, "paused");

@@ -456,7 +456,6 @@ export default function AudioPlayer({
         )}
         <audio
           onWaiting={() => setBuffering(true)}
-          onStalled={() => setBuffering(true)}
           onPlaying={() => setBuffering(false)}
           ref={audioRef}
           src={currentUrl || undefined}
