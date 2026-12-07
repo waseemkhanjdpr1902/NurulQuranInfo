@@ -13,6 +13,7 @@ interface Hadith {
   text: string;
   narrator?: string;
   grade?: string;
+  language?: "en" | "ur";
 }
 
 const collections = [
@@ -31,6 +32,7 @@ export default function HadithPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCollection, setSelectedCollection] = useState("eng-bukhari");
+  const [hadithLanguage, setHadithLanguage] = useState<"en" | "ur">("en");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -40,7 +42,8 @@ export default function HadithPage() {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${selectedCollection}.json`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]) });
+        const edition = selectedCollection.replace(/^eng-/, hadithLanguage === "ur" ? "urd-" : "eng-");
+        const res = await fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${edition}.json`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]) });
         if (!res.ok) throw new Error("Failed to fetch Hadith data");
         const data = await res.json();
         
@@ -49,6 +52,7 @@ export default function HadithPage() {
           collection: collections.find(c => c.id === selectedCollection)?.name || "Unknown",
           number: h.hadithnumber || h.number || "0",
           text: h.text,
+          language: hadithLanguage,
           grade: h.grades?.map((g: {name: string; grade: string}) => `${g.name}: ${g.grade}`).join(" · ") || undefined,
         }));
         
@@ -64,7 +68,7 @@ export default function HadithPage() {
 
     fetchHadiths();
     return () => controller.abort();
-  }, [selectedCollection]);
+  }, [selectedCollection, hadithLanguage]);
 
   const filteredHadiths = hadiths.filter(h => 
     h.text.toLowerCase().includes(search.toLowerCase()) ||
@@ -97,6 +101,17 @@ export default function HadithPage() {
             Explore authentic traditions and sayings of the Prophet Muhammad (ﷺ) 
             from the major collections of Hadith.
           </p>
+        </div>
+
+        <div className="mb-6 flex flex-wrap items-center gap-3" role="group" aria-label="Hadith language">
+          <span className="text-parchment font-semibold">Hadith language / حدیث کی زبان</span>
+          {([ ["en", "English"], ["ur", "اردو"] ] as const).map(([language, label]) => (
+            <button key={language} type="button" lang={language} aria-pressed={hadithLanguage === language}
+              onClick={() => { setHadithLanguage(language); setSearch(""); }}
+              className={`min-h-11 rounded-xl border px-5 font-semibold ${hadithLanguage === language ? "border-gold bg-gold text-ink" : "border-gold/40 text-parchment"}`}>
+              {label}
+            </button>
+          ))}
         </div>
 
         {/* Search & Filter */}
@@ -151,7 +166,7 @@ export default function HadithPage() {
             <AnimatePresence mode="popLayout">
               {filteredHadiths.slice(0, visibleCount).map((hadith, i) => (
                 <motion.div
-                  key={`${hadith.collection}-${hadith.number}`}
+                  key={`${hadithLanguage}-${hadith.collection}-${hadith.number}`}
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.95 }}
