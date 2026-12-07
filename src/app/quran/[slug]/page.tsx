@@ -58,10 +58,10 @@ export default async function SurahPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ autoplay?: string; view?: string }>;
+  searchParams: Promise<{ autoplay?: string; view?: string; mode?: string; reciter?: string }>;
 }) {
   const { slug } = await params;
-  const { autoplay, view } = await searchParams;
+  const { autoplay, view, mode, reciter } = await searchParams;
   const listening = view === "listen";
   const surah = await getSurahData(slug);
 
@@ -130,10 +130,13 @@ export default async function SurahPage({
       {/* Quran Reader Section */}
       <section className="px-3 py-10 sm:px-6 sm:py-16 md:py-20">
         <QuranReader
+          key={surah.number}
           surah={surah}
           nextSlug={surah.nextSlug}
           prevSlug={surah.prevSlug}
           autoplay={autoplay === "true"}
+          initialAudioMode={mode}
+          initialReciter={reciter}
           listening={listening}
         />
       </section>

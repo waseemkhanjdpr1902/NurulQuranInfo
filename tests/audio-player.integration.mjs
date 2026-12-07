@@ -86,6 +86,25 @@ assert.equal(navigator.mediaSession.playbackState, "playing");
 await act(async () => document.querySelector("audio").dispatchEvent(new dom.window.Event("stalled")));
 assert.equal(document.body.textContent.includes("Loading audio…"), false);
 assert.equal(document.querySelector("audio").paused, false);
+// A slow connection must not pause an in-flight clip; the browser can recover.
+const realSetTimeout = globalThis.setTimeout;
+const realClearTimeout = globalThis.clearTimeout;
+let bufferingTimeout;
+const fakeTimer = {};
+globalThis.setTimeout = (callback, delay, ...args) => {
+  if (delay === 20000) { bufferingTimeout = callback; return fakeTimer; }
+  return realSetTimeout(callback, delay, ...args);
+};
+globalThis.clearTimeout = timer => { if (timer !== fakeTimer) realClearTimeout(timer); };
+await act(async () => document.querySelector("audio").dispatchEvent(new dom.window.Event("waiting")));
+assert.equal(typeof bufferingTimeout, "function");
+await act(async () => bufferingTimeout());
+assert.equal(document.querySelector("audio").paused, false, "slow loading must not pause playback");
+assert.ok(document.querySelector('[role="alert"]'));
+await act(async () => document.querySelector("audio").dispatchEvent(new dom.window.Event("playing")));
+assert.equal(document.querySelector('[role="alert"]'), null, "recovery clears the warning");
+globalThis.setTimeout = realSetTimeout;
+globalThis.clearTimeout = realClearTimeout;
 await act(async () => mediaHandlers.pause());
 assert.equal(document.querySelector("audio").paused, true);
 assert.equal(navigator.mediaSession.playbackState, "paused");

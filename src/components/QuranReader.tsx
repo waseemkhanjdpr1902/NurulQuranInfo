@@ -80,12 +80,16 @@ export default function QuranReader({
   prevSlug,
   autoplay = false,
   listening = false,
+  initialAudioMode,
+  initialReciter,
 }: {
   surah: Surah;
   nextSlug?: string | null;
   prevSlug?: string | null;
   autoplay?: boolean;
   listening?: boolean;
+  initialAudioMode?: string;
+  initialReciter?: string;
 }) {
   const { t, language } = useUILanguage();
   const router = useRouter();
@@ -99,13 +103,13 @@ export default function QuranReader({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
-  const [reciterId, setReciterId] = useState("ar.alafasy");
+  const [reciterId, setReciterId] = useState(() => RECITERS.some(reciter => reciter.id === initialReciter) ? initialReciter! : "ar.alafasy");
   const [playingVerseId, setPlayingVerseId] = useState<number | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [tafsirLanguage, setTafsirLanguage] = useState<TafsirLanguage>("en");
 
   const [audioMode, setAudioMode] = useState<"arabic" | "arabic-urdu" | "kanzuliman" | "cps-urdu">(
-    "arabic-urdu",
+    initialAudioMode === "arabic" ? "arabic" : "arabic-urdu",
   );
   const [audioPhase, setAudioPhase] = useState<AudioPhase>("arabic");
   const urduAudioAvailable = Boolean(URDU_AUDIO_SURAHS[surah.number]);
@@ -340,15 +344,15 @@ export default function QuranReader({
     }
     if (currentIndex !== -1 && currentIndex < verses.length - 1) {
       playVerse(verses[currentIndex + 1]);
-    } else if (audioMode === "arabic-urdu") {
-      // Complete the surah before the reader chooses the next one.
+    } else if (nextSlug) {
+      const query = new URLSearchParams({ autoplay: "true", mode: audioMode, reciter: reciterId });
+      router.push(`${listening ? "/listen" : "/quran"}/${nextSlug}?${query}`);
+    } else {
       setAudioUrl(null);
       setPlayingVerseId(null);
       setIsAudioPlaying(false);
-    } else if (nextSlug) {
-      router.push(`${listening ? "/listen" : "/quran"}/${nextSlug}?autoplay=true`);
     }
-  }, [playingVerseId, verses, playVerse, nextSlug, router, audioMode, memorise, practiceEnd, listening]);
+  }, [playingVerseId, verses, playVerse, nextSlug, router, memorise, practiceEnd, listening, audioMode, reciterId]);
 
   const playPrevVerse = useCallback(() => {
     if (playingVerseId === null) return;
