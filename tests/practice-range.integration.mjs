@@ -94,6 +94,6 @@ await act(async () => document.querySelector('[aria-label="Listen from ayah 1:2"
 await end();
 assert.equal(navigations.length, 0, "wait for the Urdu translation");
 await end();
-assert.equal(navigations.at(-1), "/listen/al-baqara?autoplay=true");
+assert.equal(navigations.at(-1), "/listen/al-baqara?autoplay=true&mode=arabic-urdu&reciter=ar.alafasy");
 await act(async () => root.unmount());
 console.log("PASS: one-ayah and multi-ayah practice stop after the selected repeats.");
