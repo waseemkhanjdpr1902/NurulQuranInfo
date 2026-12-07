@@ -16,7 +16,7 @@ dom.window.HTMLElement.prototype.scrollIntoView = function () {};
 Object.defineProperty(dom.window.HTMLMediaElement.prototype, "paused", { get() { return this._paused !== false; } });
 dom.window.HTMLMediaElement.prototype.play = function () { this._paused = false; this.dispatchEvent(new dom.window.Event("play")); this.dispatchEvent(new dom.window.Event("playing")); return Promise.resolve(); };
 dom.window.HTMLMediaElement.prototype.pause = function () { this._paused = true; this.dispatchEvent(new dom.window.Event("pause")); };
-const verses = [1, 2].map(n => ({ number: n, numberInSurah: n, text: "verse", audio: `https://test/${n}.mp3` }));
+const verses = [1, 2, 3, 4, 5, 6, 7].map(n => ({ number: n, numberInSurah: n, text: "verse", audio: `https://test/${n}.mp3` }));
 globalThis.fetch = async url => {
   const kanzul = String(url).includes("ur.kanzuliman");
   return Response.json({ data: Array.from({length: 5}, (_, i) => ({
@@ -32,7 +32,7 @@ const { UILanguageProvider } = unwrap(await import("../src/components/UILanguage
 const mod = await import("../src/components/QuranReader.tsx");
 const Reader = mod.default.default || mod.default;
 const root = createRoot(document.getElementById("root"));
-await act(async () => root.render(React.createElement(AppRouterContext.Provider, {value: router}, React.createElement(UILanguageProvider, null, React.createElement(Reader, {nextSlug: "al-baqara", listening: true, surah: {number:1, name:"test", englishName:"Test", englishNameTranslation:"test", numberOfAyahs:2, revelationType:"Meccan"}})))));
+await act(async () => root.render(React.createElement(AppRouterContext.Provider, {value: router}, React.createElement(UILanguageProvider, null, React.createElement(Reader, {nextSlug: "al-baqara", listening: true, surah: {number:1, name:"test", englishName:"Test", englishNameTranslation:"test", numberOfAyahs:7, revelationType:"Meccan"}})))));
 const labelSelect = text => [...document.querySelectorAll("label")].find(x => x.textContent.includes(text)).querySelector("select");
 const setSelect = async (text, value) => act(async () => {const select=labelSelect(text); select.value=String(value); select.dispatchEvent(new dom.window.Event("change", {bubbles:true}));});
 const button = text => [...document.querySelectorAll("button")].find(x => x.textContent.trim() === text);
@@ -90,10 +90,23 @@ assert.equal(src(), null, "range stops after the last ayah has played three time
 assert.ok(button("Start practice"));
 // Normal Arabic + Urdu playback must advance after the last translation.
 await act(async () => button("Arabic + Urdu translation").click());
-await act(async () => document.querySelector('[aria-label="Listen from ayah 1:2"]').click());
+await act(async () => document.querySelector('[aria-label="Listen from ayah 1:7"]').click());
+const continuousPlayer = document.querySelector("audio");
 await end();
 assert.equal(navigations.length, 0, "wait for the Urdu translation");
+await act(async () => {
+  continuousPlayer.dispatchEvent(new dom.window.Event("ended"));
+  assert.match(src(), /\/ar\.alafasy\/8$/, "start next surah in the ended callback");
+});
+assert.equal(navigations.length, 0, "surah changes do not navigate away");
+assert.equal(document.querySelector("audio"), continuousPlayer, "keep the same audio element");
+assert.match(src(), /\/ar\.alafasy\/8$/, "start Al-Baqarah ayah 1");
+assert.ok(document.body.textContent.includes("Al-Baqara"));
+await act(async () => button("Bookmark listening position").click());
+assert.deepEqual(JSON.parse(localStorage.getItem("nurulquran.resume.listening.v1")), { surahNumber: 2, surahName: "Al-Baqara", slug: "al-baqara", ayah: 1 });
 await end();
-assert.equal(navigations.at(-1), "/listen/al-baqara?autoplay=true&mode=arabic-urdu&reciter=ar.alafasy");
+assert.match(src(), /002001\.mp3$/, "play Al-Baqarah translation");
+await end();
+assert.match(src(), /\/ar\.alafasy\/9$/, "continue to Al-Baqarah ayah 2");
 await act(async () => root.unmount());
 console.log("PASS: one-ayah and multi-ayah practice stop after the selected repeats.");
