@@ -130,6 +130,7 @@ export default async function SurahPage({
       {/* Quran Reader Section */}
       <section className="px-3 py-10 sm:px-6 sm:py-16 md:py-20">
         <QuranReader
+          key={surah.number}
           surah={surah}
           nextSlug={surah.nextSlug}
           prevSlug={surah.prevSlug}
