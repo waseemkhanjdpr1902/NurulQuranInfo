@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 interface Verse {
   id: number;
@@ -59,6 +58,7 @@ interface Surah {
 import {
   URDU_AUDIO_SURAHS,
   urduAudioUrl,
+  quranPosition,
   type AudioPhase,
 } from "@/lib/quran-audio";
 import CPSUrduPlayer from "@/components/CPSUrduPlayer";
@@ -67,6 +67,7 @@ import AudioPlayer from "@/components/AudioPlayer/AudioPlayer";
 import { useQuranJourney } from "@/hooks/useQuranJourney";
 import { surahSlug } from "@/lib/quran-journey";
 import InlineTafsir from "@/components/InlineTafsir";
+import { MUSHAF_SURAHS } from "@/data/mushaf-surahs";
 import { getResumeBookmark, saveResumeBookmark, type ResumeBookmark } from "@/lib/resume-bookmarks";
 import {
   TAFSIR_EDITIONS,
@@ -92,7 +93,6 @@ export default function QuranReader({
   initialReciter?: string;
 }) {
   const { t, language } = useUILanguage();
-  const router = useRouter();
   const [memorise, setMemorise] = useState(false);
   const [practiceStart, setPracticeStart] = useState(1);
   const [practiceEnd, setPracticeEnd] = useState(1);
@@ -129,6 +129,8 @@ export default function QuranReader({
   const [savedListening, setSavedListening] = useState<ResumeBookmark | null>(null);
   const [savedReading, setSavedReading] = useState<ResumeBookmark | null>(null);
   const [bookmarkMessage, setBookmarkMessage] = useState("");
+  const playingPosition = playingVerseId ? quranPosition(playingVerseId) : null;
+  const playingSurah = playingPosition ? MUSHAF_SURAHS.find(item => item.number === playingPosition.surah) : undefined;
   useEffect(() => {
     const refresh = () => { setSavedListening(getResumeBookmark("listening")); setSavedReading(getResumeBookmark("reading")); };
     refresh();
@@ -141,6 +143,13 @@ export default function QuranReader({
     const saved = saveResumeBookmark(kind, bookmark);
     if (saved && kind === "listening") setSavedListening(bookmark);
     if (saved && kind === "reading") setSavedReading(bookmark);
+    setBookmarkMessage(saved ? t("Bookmark saved on this device.", "बुकमार्क इस डिवाइस पर सहेजा गया।", "بک مارک اس آلے پر محفوظ ہو گیا۔") : t("Could not save bookmark on this device.", "बुकमार्क सहेजा नहीं जा सका।", "بک مارک محفوظ نہیں ہو سکا۔"));
+  };
+  const saveCurrentListeningPlace = () => {
+    if (!playingPosition || !playingSurah) return;
+    const bookmark = { surahNumber: playingPosition.surah, surahName: playingSurah.name, slug: surahSlug(playingSurah.name), ayah: playingPosition.ayah };
+    const saved = saveResumeBookmark("listening", bookmark);
+    if (saved) setSavedListening(bookmark);
     setBookmarkMessage(saved ? t("Bookmark saved on this device.", "बुकमार्क इस डिवाइस पर सहेजा गया।", "بک مارک اس آلے پر محفوظ ہو گیا۔") : t("Could not save bookmark on this device.", "बुकमार्क सहेजा नहीं जा सका।", "بک مارک محفوظ نہیں ہو سکا۔"));
   };
   useEffect(() => {
@@ -207,7 +216,7 @@ export default function QuranReader({
   );
 
   const playVerse = useCallback(
-    (verse: Verse) => {
+    (verse: Pick<Verse, "id" | "audio_url">) => {
       setAudioMode(mode => (mode === "kanzuliman" || mode === "cps-urdu") ? "arabic-urdu" : mode);
       const fallbackAudio = `https://cdn.alquran.cloud/media/audio/ayah/${reciterId}/${verse.id}`;
       const audio = verse.audio_url || fallbackAudio;
@@ -344,15 +353,16 @@ export default function QuranReader({
     }
     if (currentIndex !== -1 && currentIndex < verses.length - 1) {
       playVerse(verses[currentIndex + 1]);
-    } else if (nextSlug) {
-      const query = new URLSearchParams({ autoplay: "true", mode: audioMode, reciter: reciterId });
-      router.push(`${listening ? "/listen" : "/quran"}/${nextSlug}?${query}`);
+    } else if (quranPosition(playingVerseId + 1)) {
+      // Keep the same media element alive at the surah boundary, including
+      // while Android has backgrounded the page.
+      playVerse({ id: playingVerseId + 1 });
     } else {
       setAudioUrl(null);
       setPlayingVerseId(null);
       setIsAudioPlaying(false);
     }
-  }, [playingVerseId, verses, playVerse, nextSlug, router, memorise, practiceEnd, listening, audioMode, reciterId]);
+  }, [playingVerseId, verses, playVerse, memorise, practiceEnd]);
 
   const playPrevVerse = useCallback(() => {
     if (playingVerseId === null) return;
@@ -362,10 +372,10 @@ export default function QuranReader({
     }
     if (currentIndex !== -1 && currentIndex > 0) {
       playVerse(verses[currentIndex - 1]);
-    } else if (prevSlug) {
-      router.push(`${listening ? "/listen" : "/quran"}/${prevSlug}`);
+    } else if (quranPosition(playingVerseId - 1)) {
+      playVerse({ id: playingVerseId - 1 });
     }
-  }, [playingVerseId, verses, playVerse, prevSlug, router, memorise, practiceStart, practiceEnd, listening]);
+  }, [playingVerseId, verses, playVerse, memorise, practiceStart, practiceEnd]);
 
   if (loading) {
     return (
@@ -409,7 +419,8 @@ export default function QuranReader({
         <Link className="mt-3 inline-block font-semibold underline" href={`${listening ? "/quran" : "/listen"}/${currentSlug}`}>{listening ? t("Switch to reading", "पढ़ने के लिए जाएँ", "پڑھنے کے لیے جائیں") : t("Switch to listening", "सुनने के लिए जाएँ", "سننے کے لیے جائیں")}</Link>
       </div>
       <div className="my-4 rounded-xl border border-gold/30 bg-white p-4 text-[#12352a]">
-        {playingVerseId && (audioMode === "arabic" || audioMode === "arabic-urdu") && <button type="button" className="min-h-11 rounded-xl bg-[#075c3a] px-4 font-semibold text-white" onClick={() => { const verse = verses.find(v => v.id === playingVerseId); if (verse) savePlace("listening", verse); }}>{t("Bookmark listening position", "सुनने की जगह सहेजें", "سننے کی جگہ محفوظ کریں")}</button>}
+        {playingPosition && playingPosition.surah !== surah.number && <p role="status" className="mb-2 text-sm">{t("Now playing", "अभी चल रहा है", "اب چل رہا ہے")} {playingSurah?.name || playingPosition.surah} · {t("Ayah", "आयत", "آیت")} {playingPosition.ayah}. {t("The text below remains on the surah you opened.", "नीचे का पाठ आपके खोले हुए सूरह का है।", "نیچے متن وہی سورت دکھاتا ہے جو آپ نے کھولی تھی۔")}</p>}
+        {playingVerseId && (audioMode === "arabic" || audioMode === "arabic-urdu") && <button type="button" className="min-h-11 rounded-xl bg-[#075c3a] px-4 font-semibold text-white" onClick={saveCurrentListeningPlace}>{t("Bookmark listening position", "सुनने की जगह सहेजें", "سننے کی جگہ محفوظ کریں")}</button>}
         {savedListening?.surahNumber === surah.number && <button type="button" className="ms-2 min-h-11 rounded-xl border border-[#075c3a] px-4 font-semibold" onClick={() => { const verse = verses.find(v => v.verse_number === savedListening.ayah); if (verse) playVerse(verse); }}>{t("Play saved ayah", "सहेजी आयत सुनें", "محفوظ آیت سنیں")} {savedListening.ayah}</button>}
         <p className="mt-2 text-sm">{t("Listening bookmarks resume from the beginning of the saved ayah. After opening a saved recitation, tap Play.", "सुनना सहेजी आयत की शुरुआत से होगा।", "محفوظ آیت شروع سے چلے گی۔")}</p>
         {bookmarkMessage && <p role="status" className="mt-2 text-sm">{bookmarkMessage}</p>}
@@ -786,25 +797,21 @@ export default function QuranReader({
         audioUrl={audioUrl}
         nextAudioUrl={(() => {
           const index = verses.findIndex((verse) => verse.id === playingVerseId);
-          if (index < 0 || (memorise && verses[index].verse_number >= practiceEnd)) return null;
-          const next = verses[index + 1];
-          if (!next) return null;
-          const url = next.audio_url || `https://cdn.alquran.cloud/media/audio/ayah/${reciterId}/${next.id}`;
+          if (!playingVerseId || (memorise && index >= 0 && verses[index].verse_number >= practiceEnd)) return null;
+          if (!quranPosition(playingVerseId + 1)) return null;
+          const next = index >= 0 ? verses[index + 1] : undefined;
+          const url = next?.audio_url || `https://cdn.alquran.cloud/media/audio/ayah/${reciterId}/${playingVerseId + 1}`;
           return url.startsWith("//") ? `https:${url}` : url;
         })()}
         translationAudioUrl={
           audioMode === "arabic-urdu" && playingVerseId
-            ? urduAudioUrl(
-                surah.number,
-                verses.find((verse) => verse.id === playingVerseId)
-                  ?.verse_number || 0,
-              )
+            ? (() => { const position = quranPosition(playingVerseId); return position ? urduAudioUrl(position.surah, position.ayah) : null; })()
             : null
         }
         onPhaseChange={setAudioPhase}
         playbackRequest={playbackRequest}
-        title={surah.englishName}
-        subtitle={`${playingVerseId ? `${t("Ayah", "आयत", "آیت")} ${verses.find((verse) => verse.id === playingVerseId)?.verse_number} · ` : ""}${RECITERS.find((reciter) => reciter.id === reciterId)?.name || ""}`}
+        title={playingPosition && playingPosition.surah !== surah.number ? (playingSurah?.name || `${t("Surah", "सूरह", "سورت")} ${playingPosition.surah}`) : surah.englishName}
+        subtitle={`${playingVerseId ? `${t("Ayah", "आयत", "آیت")} ${playingPosition?.ayah ?? ""} · ` : ""}${RECITERS.find((reciter) => reciter.id === reciterId)?.name || ""}`}
         onPlayRequest={() => {
           const saved = listening && new URLSearchParams(window.location.search).get("saved") === "1" ? getResumeBookmark("listening") : null;
           const savedVerse = saved?.surahNumber === surah.number ? verses.find(verse => verse.verse_number === saved.ayah) : undefined;

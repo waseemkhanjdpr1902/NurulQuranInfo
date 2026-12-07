@@ -14,6 +14,17 @@ export const URDU_AUDIO_SURAHS: Readonly<Record<number, number>> = Object.freeze
 
 export type AudioPhase = "arabic" | "urdu";
 
+// Al Quran Cloud numbers ayahs consecutively across all 114 surahs.
+export function quranPosition(globalAyah: number): { surah: number; ayah: number } | null {
+  if (!Number.isInteger(globalAyah) || globalAyah < 1) return null;
+  let remaining = globalAyah;
+  for (let i = 0; i < AYAH_COUNTS.length; i++) {
+    if (remaining <= AYAH_COUNTS[i]) return { surah: i + 1, ayah: remaining };
+    remaining -= AYAH_COUNTS[i];
+  }
+  return null;
+}
+
 export function urduAudioUrl(surah: number, ayah: number): string | null {
   const count = URDU_AUDIO_SURAHS[surah];
   if (!count || !Number.isInteger(ayah) || ayah < 1 || ayah > count) return null;
