@@ -185,13 +185,11 @@ export default function AudioPlayer({
   useEffect(() => {
     if (!buffering) return;
     const timer = setTimeout(() => {
-      audioRef.current?.pause();
-      setBuffering(false);
       setError(
         t(
-          "Audio is taking too long to load. Check your connection and retry.",
-          "ऑडियो लोड होने में ज़्यादा समय लग रहा है। इंटरनेट जाँचें और फिर कोशिश करें।",
-          "آڈیو لوڈ ہونے میں زیادہ وقت لگ رہا ہے۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔",
+          "Audio is taking longer to load. Check your connection; playback can resume when it recovers.",
+          "ऑडियो लोड होने में ज़्यादा समय लग रहा है। इंटरनेट ठीक होने पर तिलावत फिर चल सकती है।",
+          "آڈیو لوڈ ہونے میں زیادہ وقت لگ رہا ہے۔ انٹرنیٹ بحال ہونے پر تلاوت دوبارہ چل سکتی ہے۔",
         ),
       );
     }, 20000);
@@ -466,7 +464,7 @@ export default function AudioPlayer({
         )}
         <audio
           onWaiting={() => setBuffering(true)}
-          onPlaying={() => setBuffering(false)}
+          onPlaying={() => { setBuffering(false); setError(""); }}
           ref={audioRef}
           preload="none"
           onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
