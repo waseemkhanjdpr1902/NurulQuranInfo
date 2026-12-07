@@ -340,15 +340,14 @@ export default function QuranReader({
     }
     if (currentIndex !== -1 && currentIndex < verses.length - 1) {
       playVerse(verses[currentIndex + 1]);
-    } else if (audioMode === "arabic-urdu") {
-      // Complete the surah before the reader chooses the next one.
+    } else if (nextSlug) {
+      router.push(`${listening ? "/listen" : "/quran"}/${nextSlug}?autoplay=true`);
+    } else {
       setAudioUrl(null);
       setPlayingVerseId(null);
       setIsAudioPlaying(false);
-    } else if (nextSlug) {
-      router.push(`${listening ? "/listen" : "/quran"}/${nextSlug}?autoplay=true`);
     }
-  }, [playingVerseId, verses, playVerse, nextSlug, router, audioMode, memorise, practiceEnd, listening]);
+  }, [playingVerseId, verses, playVerse, nextSlug, router, memorise, practiceEnd, listening]);
 
   const playPrevVerse = useCallback(() => {
     if (playingVerseId === null) return;
