@@ -12,6 +12,7 @@ interface HadithCardProps {
     text: string;
     narrator?: string;
     grade?: string;
+    language?: "en" | "ur";
   };
   onSave?: () => void;
 }
@@ -105,7 +106,7 @@ export default function HadithCard({ hadith, onSave }: HadithCardProps) {
             Narrated by {hadith.narrator}:
           </p>
         )}
-        <p className="text-parchment/70 leading-relaxed text-lg font-light selection:bg-gold/30">
+        <p lang={hadith.language || "en"} dir={hadith.language === "ur" ? "rtl" : "ltr"} className={`text-parchment/70 leading-relaxed text-lg font-light selection:bg-gold/30 ${hadith.language === "ur" ? "text-right" : ""}`}>
           &quot;{hadith.text}&quot;
         </p>
       </div>

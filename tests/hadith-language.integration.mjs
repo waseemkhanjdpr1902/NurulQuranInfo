@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+
+const dom = new JSDOM('<div id="root"></div>', { url: "https://example.test", pretendToBeVisual: true });
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, SVGElement: dom.window.SVGElement, React, IS_REACT_ACT_ENVIRONMENT: true, getComputedStyle: dom.window.getComputedStyle });
+Object.defineProperty(globalThis, "localStorage", { value: dom.window.localStorage, configurable: true });
+Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true });
+class Observer { observe() {} unobserve() {} disconnect() {} }
+globalThis.IntersectionObserver = dom.window.IntersectionObserver = Observer;
+const requests = [];
+globalThis.fetch = async url => {
+  requests.push(String(url));
+  const urdu = String(url).includes("/urd-");
+  return Response.json({ hadiths: [{ hadithnumber: 1, text: urdu ? "اعمال کا دارومدار نیت پر ہے" : "Actions are judged by intentions", grades: [] }] });
+};
+const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime.js");
+const router = { push() {}, replace() {}, back() {}, forward() {}, prefetch() {}, refresh() {} };
+const unwrap = mod => mod.default && typeof mod.default === "object" ? mod.default : mod;
+const { UILanguageProvider } = unwrap(await import("../src/components/UILanguageProvider.tsx"));
+const { PrayerTimesProvider } = unwrap(await import("../src/components/PrayerTimesProvider.tsx"));
+const mod = await import("../src/app/hadith/page.tsx");
+const Page = mod.default.default || mod.default;
+const root = createRoot(document.getElementById("root"));
+await act(async () => root.render(React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(UILanguageProvider, null, React.createElement(PrayerTimesProvider, null, React.createElement(Page))))));
+assert.ok(requests.some(url => url.endsWith("/eng-bukhari.json")));
+assert.ok(document.body.textContent.includes("Actions are judged by intentions"));
+const button = text => [...document.querySelectorAll("button")].find(item => item.textContent.trim() === text);
+await act(async () => button("اردو").click());
+assert.ok(requests.some(url => url.endsWith("/urd-bukhari.json")));
+assert.equal(button("اردو").getAttribute("aria-pressed"), "true");
+assert.ok(document.querySelector('p[lang="ur"][dir="rtl"]').textContent.includes("اعمال"));
+await act(async () => button("Sahih Muslim").click());
+assert.ok(requests.some(url => url.endsWith("/urd-muslim.json")));
+await act(async () => button("English").click());
+assert.ok(requests.some(url => url.endsWith("/eng-muslim.json")));
+assert.ok(document.querySelector('p[lang="en"][dir="ltr"]').textContent.includes("Actions"));
+await act(async () => root.unmount());
+console.log("PASS: Hadith language and collection changes load the correct editions and text direction.");
