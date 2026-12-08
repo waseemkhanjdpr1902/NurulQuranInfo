@@ -9,6 +9,13 @@ Object.defineProperty(globalThis, "localStorage", { value: dom.window.localStora
 Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true });
 class Observer { observe() {} unobserve() {} disconnect() {} }
 globalThis.IntersectionObserver = dom.window.IntersectionObserver = Observer;
+const synth = new dom.window.EventTarget();
+const voices = [{ name: "Urdu Voice A", lang: "ur-PK", voiceURI: "ur-a" }, { name: "Urdu Voice B", lang: "ur-PK", voiceURI: "ur-b" }, { name: "English", lang: "en-US", voiceURI: "en-a" }];
+synth.getVoices = () => voices;
+synth.cancel = () => {};
+synth.speak = utterance => { synth.spoken = utterance; };
+dom.window.speechSynthesis = synth;
+globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
 const requests = [];
 globalThis.fetch = async url => {
   requests.push(String(url));
@@ -31,6 +38,12 @@ await act(async () => button("اردو").click());
 assert.ok(requests.some(url => url.endsWith("/urd-bukhari.json")));
 assert.equal(button("اردو").getAttribute("aria-pressed"), "true");
 assert.ok(document.querySelector('p[lang="ur"][dir="rtl"]').textContent.includes("اعمال"));
+const voiceSelect = document.querySelector("#hadith-voice");
+assert.equal(voiceSelect.options.length, 3, "show only Urdu voices");
+await act(async () => { voiceSelect.value = "ur-b"; voiceSelect.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+await act(async () => button("Listen in Urdu").click());
+assert.equal(synth.spoken.voice.voiceURI, "ur-b", "play using the selected Urdu voice");
+assert.equal(localStorage.getItem("nurulquran.hadith.voice.ur"), "ur-b");
 await act(async () => button("Sahih Muslim").click());
 assert.ok(requests.some(url => url.endsWith("/urd-muslim.json")));
 await act(async () => button("English").click());
