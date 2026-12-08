@@ -33,6 +33,24 @@ export default function HadithPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedCollection, setSelectedCollection] = useState("eng-bukhari");
   const [hadithLanguage, setHadithLanguage] = useState<"en" | "ur">("en");
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voiceChoice, setVoiceChoice] = useState("");
+
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    const synth = window.speechSynthesis;
+    const update = () => setVoices(synth.getVoices());
+    update();
+    synth.addEventListener("voiceschanged", update);
+    return () => synth.removeEventListener("voiceschanged", update);
+  }, []);
+
+  useEffect(() => {
+    try { setVoiceChoice(localStorage.getItem(`nurulquran.hadith.voice.${hadithLanguage}`) || ""); }
+    catch { setVoiceChoice(""); }
+  }, [hadithLanguage]);
+  const languageVoices = voices.filter(voice => voice.lang.toLowerCase().split(/[-_]/)[0] === hadithLanguage);
+
 
   useEffect(() => {
     const controller = new AbortController();
@@ -114,6 +132,17 @@ export default function HadithPage() {
           ))}
         </div>
 
+        <div className="mb-8 rounded-2xl border border-gold/30 p-4 text-parchment">
+          <label htmlFor="hadith-voice" className="block font-semibold">Hadith audio voice</label>
+          <select id="hadith-voice" value={languageVoices.some(voice => voice.voiceURI === voiceChoice) ? voiceChoice : ""}
+            onChange={event => { const value = event.target.value; setVoiceChoice(value); try { localStorage.setItem(`nurulquran.hadith.voice.${hadithLanguage}`, value); } catch {} }}
+            className="mt-2 min-h-11 max-w-full rounded-xl bg-[#173c34] px-3 text-white">
+            <option value="">Device default</option>
+            {languageVoices.map(voice => <option key={`${voice.voiceURI}-${voice.name}`} value={voice.voiceURI}>{voice.name} ({voice.lang})</option>)}
+          </select>
+          <p className="mt-2 text-sm text-parchment/70">Choose an available voice and listen to a Hadith to hear it. Male and female voices depend on your device; install additional text-to-speech voices in your phone settings if available.</p>
+        </div>
+
         {/* Search & Filter */}
         <div className="flex flex-col md:flex-row gap-6 mb-16">
           <div className="relative flex-1">
@@ -172,7 +201,7 @@ export default function HadithPage() {
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ delay: Math.min(i, 5) * 0.03 }}
                 >
-                  <HadithCard hadith={hadith} />
+                  <HadithCard hadith={hadith} voiceURI={voiceChoice} />
                 </motion.div>
               ))}
             </AnimatePresence>
