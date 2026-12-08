@@ -24,16 +24,20 @@ export default function HadithCard({ hadith, onSave }: HadithCardProps) {
   const [notice, setNotice] = useState("");
   const [speaking, setSpeaking] = useState(false);
   const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speechRequest = useRef(0);
+  const [loadingVoice, setLoadingVoice] = useState(false);
   useEffect(() => () => {
+    speechRequest.current += 1;
     if (speechRef.current && speechRef.current === activeSpeech && "speechSynthesis" in window) { activeSpeech = null; window.speechSynthesis.cancel(); }
     speechRef.current = null;
   }, [hadith.text, hadith.language]);
 
-  const toggleSpeech = () => {
+  const toggleSpeech = async () => {
     if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
       setNotice("Spoken audio is not supported on this device.");
       return;
     }
+    if (loadingVoice) { speechRequest.current += 1; setLoadingVoice(false); return; }
     if (speechRef.current) {
       if (speechRef.current === activeSpeech) { activeSpeech = null; window.speechSynthesis.cancel(); }
       speechRef.current = null;
@@ -41,9 +45,14 @@ export default function HadithCard({ hadith, onSave }: HadithCardProps) {
       return;
     }
     const language = hadith.language || "en";
-    const voice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().split("-")[0] === language);
+    const request = ++speechRequest.current;
+    setLoadingVoice(true);
+    setNotice("Checking available voices…");
+    const voice = await findSpeechVoice(window.speechSynthesis, language);
+    if (request !== speechRequest.current) return;
+    setLoadingVoice(false);
     if (!voice) {
-      setNotice(`No ${language === "ur" ? "Urdu" : "English"} voice is available on this device. Install a matching text-to-speech voice in your device settings.`);
+      setNotice(`No ${language === "ur" ? "Urdu" : "English"} voice was found. In your phone settings, open Text-to-speech output and install a ${language === "ur" ? "Urdu" : "English"} voice, then reopen this page.`);
       return;
     }
     // Stop any previous hadith before reading this one.
@@ -138,9 +147,9 @@ export default function HadithCard({ hadith, onSave }: HadithCardProps) {
         </div>
       </div>
 
-      <button type="button" onClick={toggleSpeech} aria-label={speaking ? "Stop hadith audio" : "Listen to hadith"} className="mb-4 flex min-h-11 items-center gap-2 self-start rounded-xl border border-gold/40 px-4 text-sm text-gold">
-        {speaking ? <Square size={16} /> : <Volume2 size={18} />}
-        {speaking ? "Stop audio" : `Listen in ${hadith.language === "ur" ? "Urdu" : "English"}`}
+      <button type="button" onClick={toggleSpeech} aria-label={speaking || loadingVoice ? "Stop hadith audio" : "Listen to hadith"} className="mb-4 flex min-h-11 items-center gap-2 self-start rounded-xl border border-gold/40 px-4 text-sm text-gold">
+        {speaking || loadingVoice ? <Square size={16} /> : <Volume2 size={18} />}
+        {loadingVoice ? "Cancel voice search" : speaking ? "Stop audio" : `Listen in ${hadith.language === "ur" ? "Urdu" : "English"}`}
       </button>
       <p className="mb-3 text-xs text-parchment/60">Spoken by your device’s text-to-speech voice.</p>
       <p role="status" className="text-sm text-gold">{notice}</p>
@@ -211,4 +220,23 @@ export default function HadithCard({ hadith, onSave }: HadithCardProps) {
       </div>
     </motion.div>
   );
+}
+
+// Some browsers populate the voice list asynchronously after the page loads.
+export function findSpeechVoice(synth: SpeechSynthesis, language: string): Promise<SpeechSynthesisVoice | undefined> {
+  const find = () => synth.getVoices().find(voice => voice.lang.toLowerCase().split(/[-_]/)[0] === language);
+  const available = find();
+  if (available) return Promise.resolve(available);
+  return new Promise(resolve => {
+    let timer: ReturnType<typeof setTimeout>;
+    const finish = (voice?: SpeechSynthesisVoice) => {
+      clearTimeout(timer);
+      synth.removeEventListener("voiceschanged", check);
+      resolve(voice);
+    };
+    const check = () => { const voice = find(); if (voice) finish(voice); };
+    synth.addEventListener("voiceschanged", check);
+    timer = setTimeout(() => finish(find()), 2500);
+    check();
+  });
 }
