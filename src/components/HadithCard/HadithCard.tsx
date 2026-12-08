@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Book, Bookmark, Share2, Sparkles, Loader2, ChevronRight, X } from "lucide-react";
+import { Book, Bookmark, Share2, Sparkles, Loader2, ChevronRight, X, Volume2, Square } from "lucide-react";
 import Link from "next/link";
+
+let activeSpeech: SpeechSynthesisUtterance | null = null;
 
 interface HadithCardProps {
   hadith: {
@@ -20,6 +22,43 @@ interface HadithCardProps {
 export default function HadithCard({ hadith, onSave }: HadithCardProps) {
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState("");
+  const [speaking, setSpeaking] = useState(false);
+  const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
+  useEffect(() => () => {
+    if (speechRef.current && speechRef.current === activeSpeech && "speechSynthesis" in window) { activeSpeech = null; window.speechSynthesis.cancel(); }
+    speechRef.current = null;
+  }, [hadith.text, hadith.language]);
+
+  const toggleSpeech = () => {
+    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+      setNotice("Spoken audio is not supported on this device.");
+      return;
+    }
+    if (speechRef.current) {
+      if (speechRef.current === activeSpeech) { activeSpeech = null; window.speechSynthesis.cancel(); }
+      speechRef.current = null;
+      setSpeaking(false);
+      return;
+    }
+    const language = hadith.language || "en";
+    const voice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().split("-")[0] === language);
+    if (!voice) {
+      setNotice(`No ${language === "ur" ? "Urdu" : "English"} voice is available on this device. Install a matching text-to-speech voice in your device settings.`);
+      return;
+    }
+    // Stop any previous hadith before reading this one.
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(hadith.text);
+    speechRef.current = utterance;
+    activeSpeech = utterance;
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.onend = () => { if (speechRef.current === utterance) { speechRef.current = null; if (activeSpeech === utterance) activeSpeech = null; setSpeaking(false); } };
+    utterance.onerror = () => { if (speechRef.current === utterance) { speechRef.current = null; if (activeSpeech === utterance) activeSpeech = null; setSpeaking(false); setNotice("Could not play spoken audio. Please try again."); } };
+    setNotice("");
+    setSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  };
   const key = `nurulquran.hadith.${hadith.collection}.${hadith.number}`;
   useEffect(() => { try { setSaved(localStorage.getItem(key) !== null); } catch {} }, [key]);
   const save = () => {
@@ -99,6 +138,11 @@ export default function HadithCard({ hadith, onSave }: HadithCardProps) {
         </div>
       </div>
 
+      <button type="button" onClick={toggleSpeech} aria-label={speaking ? "Stop hadith audio" : "Listen to hadith"} className="mb-4 flex min-h-11 items-center gap-2 self-start rounded-xl border border-gold/40 px-4 text-sm text-gold">
+        {speaking ? <Square size={16} /> : <Volume2 size={18} />}
+        {speaking ? "Stop audio" : `Listen in ${hadith.language === "ur" ? "Urdu" : "English"}`}
+      </button>
+      <p className="mb-3 text-xs text-parchment/60">Spoken by your device’s text-to-speech voice.</p>
       <p role="status" className="text-sm text-gold">{notice}</p>
       <div className="space-y-6 flex-grow">
         {hadith.narrator && (
