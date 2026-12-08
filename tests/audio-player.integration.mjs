@@ -29,12 +29,15 @@ globalThis.MediaMetadata = class MediaMetadata {
   constructor(data) { Object.assign(this, data); }
 };
 let playCalls = [];
+let pauseDuringPlay = false;
+let playbackStates = [];
 Object.defineProperty(dom.window.HTMLMediaElement.prototype, "paused", {
   get() {
     return this._paused !== false;
   },
 });
 dom.window.HTMLMediaElement.prototype.play = function () {
+  if (pauseDuringPlay) this.dispatchEvent(new dom.window.Event("pause"));
   this._paused = false;
   playCalls.push(this.getAttribute("src"));
   this.dispatchEvent(new dom.window.Event("play"));
@@ -57,6 +60,7 @@ let props = {
   title: "Fatiha",
   subtitle: "Ayah 1",
   onNext: () => next++,
+  onPlayStateChange: value => playbackStates.push(value),
 };
 const render = async () =>
   act(async () =>
@@ -113,6 +117,8 @@ assert.equal(document.querySelector("audio").paused, false);
 // The Arabic-to-Urdu handover must initiate playback within the ended event,
 // before React effects run, so backgrounded pages do not depend on that delay.
 const callsBeforeHandover = playCalls.length;
+playbackStates = [];
+pauseDuringPlay = true;
 const sourceChanges = [];
 const sourceObserver = new dom.window.MutationObserver(records => sourceChanges.push(...records));
 sourceObserver.observe(document.querySelector("audio"), { attributes: true, attributeFilter: ["src"] });
@@ -121,6 +127,8 @@ await act(async () => {
   assert.equal(playCalls.length, callsBeforeHandover + 1);
   assert.match(playCalls.at(-1), /urdu1/);
 });
+pauseDuringPlay = false;
+assert.equal(playbackStates.includes(false), false, "source handover must not report a user pause");
 assert.match(src(), /urdu1/);
 assert.equal(sourceChanges.length, 1, "React must not reset the source after playback starts");
 assert.equal(document.querySelector("audio").paused, false);

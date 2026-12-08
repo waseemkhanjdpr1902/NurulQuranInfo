@@ -56,6 +56,7 @@ export default function AudioPlayer({
   const [buffering, setBuffering] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const startedInEnded = useRef<string | null>(null);
+  const handingOver = useRef(false);
   const previousAudioUrl = useRef(audioUrl);
   useEffect(() => {
     const audio = audioRef.current;
@@ -92,6 +93,7 @@ export default function AudioPlayer({
       await audio.play();
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === "AbortError") return;
+      handingOver.current = false;
       setBuffering(false);
       setError(
         t(
@@ -170,6 +172,7 @@ export default function AudioPlayer({
   const startNextClip = (url: string) => {
     const audio = audioRef.current;
     if (!audio) return;
+    handingOver.current = true;
     startedInEnded.current = url;
     audio.src = url;
     void startAudio();
@@ -464,7 +467,7 @@ export default function AudioPlayer({
         )}
         <audio
           onWaiting={() => setBuffering(true)}
-          onPlaying={() => { setBuffering(false); setError(""); }}
+          onPlaying={() => { handingOver.current = false; setBuffering(false); setError(""); }}
           ref={audioRef}
           preload="none"
           onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
@@ -481,11 +484,13 @@ export default function AudioPlayer({
             onPlayStateChange?.(true);
           }}
           onPause={() => {
+            if (handingOver.current) return;
             setBuffering(false);
             setPlaying(false);
             onPlayStateChange?.(false);
           }}
           onError={() => {
+            handingOver.current = false;
             setBuffering(false);
             setPlaying(false);
             onPlayStateChange?.(false);
@@ -498,8 +503,6 @@ export default function AudioPlayer({
             );
           }}
           onEnded={() => {
-            setPlaying(false);
-            onPlayStateChange?.(false);
             const pairFinished = phaseRef.current === "urdu" || !translationAudioUrl;
             if (pairFinished) completed.current += 1;
             const action = nextAudioAction(
