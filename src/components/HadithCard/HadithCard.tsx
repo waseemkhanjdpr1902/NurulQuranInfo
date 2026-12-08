@@ -17,9 +17,10 @@ interface HadithCardProps {
     language?: "en" | "ur";
   };
   onSave?: () => void;
+  voiceURI?: string;
 }
 
-export default function HadithCard({ hadith, onSave }: HadithCardProps) {
+export default function HadithCard({ hadith, onSave, voiceURI }: HadithCardProps) {
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState("");
   const [speaking, setSpeaking] = useState(false);
@@ -48,7 +49,8 @@ export default function HadithCard({ hadith, onSave }: HadithCardProps) {
     const request = ++speechRequest.current;
     setLoadingVoice(true);
     setNotice("Checking available voices…");
-    const voice = await findSpeechVoice(window.speechSynthesis, language);
+    const fallbackVoice = await findSpeechVoice(window.speechSynthesis, language);
+    const voice = (voiceURI && window.speechSynthesis.getVoices().find(item => item.voiceURI === voiceURI && item.lang.toLowerCase().split(/[-_]/)[0] === language)) || fallbackVoice;
     if (request !== speechRequest.current) return;
     setLoadingVoice(false);
     if (!voice) {
