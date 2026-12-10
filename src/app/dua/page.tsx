@@ -81,7 +81,7 @@ export default function DuaPage() {
         </div>
 
         <p role="status" className="mb-6 text-center text-parchment">{notice}</p>
-        <div className="mb-8 text-center"><Link href="/daily-duas" className="inline-flex min-h-12 items-center rounded-xl bg-[#075c3a] px-5 font-bold text-white">Open the full dua library — 24 duas in English, Hindi & Urdu</Link></div>
+        <div className="mb-8 text-center"><Link href="/daily-duas" className="inline-flex min-h-12 items-center rounded-xl bg-[#075c3a] px-5 font-bold text-white">Open the full dua library — 34 duas in English, Hindi & Urdu</Link></div>
         <div className="grid grid-cols-1 gap-8 max-w-4xl mx-auto">
           {DUAS.map((dua) => (
             <motion.div
