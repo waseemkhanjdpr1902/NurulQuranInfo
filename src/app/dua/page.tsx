@@ -76,12 +76,12 @@ export default function DuaPage() {
             Dua & <span className="text-gold italic">Adhkar</span>
           </motion.h1>
           <p className="text-parchment/40 text-lg max-w-2xl mx-auto leading-relaxed font-light">
-            A curated collection of authentic supplications from the Quran and Sunnah. Audio uses computer-generated Arabic speech when available.
+            Morning and evening remembrance. Find more supplications by topic in the full dua library below. Audio uses computer-generated Arabic speech when available.
           </p>
         </div>
 
         <p role="status" className="mb-6 text-center text-parchment">{notice}</p>
-        <div className="mb-8 text-center"><Link href="/daily-duas" className="inline-flex min-h-12 items-center rounded-xl bg-[#075c3a] px-5 font-bold text-white">Explore the dua library — health, rizq, family & more</Link></div>
+        <div className="mb-8 text-center"><Link href="/daily-duas" className="inline-flex min-h-12 items-center rounded-xl bg-[#075c3a] px-5 font-bold text-white">Open the full dua library — 24 duas in English, Hindi & Urdu</Link></div>
         <div className="grid grid-cols-1 gap-8 max-w-4xl mx-auto">
           {DUAS.map((dua) => (
             <motion.div
